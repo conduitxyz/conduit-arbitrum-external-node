@@ -29,5 +29,6 @@ services:
       - --node.da.anytrust.enable
       - --node.da.anytrust.rest-aggregator.enable
       - --node.da.anytrust.rest-aggregator.urls=${DAS_URL}
-      - --execution.caching.archive
-      # comment the line above if you do not want to run in archive mode
+      # Set by make setup from NODE_MODE in .env
+      - --execution.caching.archive=${NITRO_ARCHIVE:-true}
+      - --execution.caching.state-scheme=${NITRO_STATE_SCHEME:-hash}

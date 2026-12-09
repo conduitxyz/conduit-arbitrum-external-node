@@ -12,6 +12,7 @@ help:
 	@echo "Targets:"
 	@echo "  setup    Download chain config and optionally restore a snapshot"
 	@echo "           Set SNAPSHOT_ENABLED=true in .env to restore before starting"
+	@echo "           Set NODE_MODE=full in .env for a full (non-archive) node"
 	@echo "  prepare-data  Create the host data directory with container-writable permissions"
 	@echo "  up       Start containers"
 	@echo "  down     Stop containers"
