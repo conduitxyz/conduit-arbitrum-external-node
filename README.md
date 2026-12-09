@@ -36,24 +36,33 @@ Leave `NITRO_IMAGE` empty in `.env` to use this default. To select another compa
 |----------|---------|-------------|
 | CPU | 4 cores | 8+ cores |
 | RAM | 16 GB | 32 GB |
-| Storage | 500 GB SSD | 1 TB+ NVMe SSD |
+| Storage (full mode) | 250 GB SSD | 500 GB+ NVMe SSD |
+| Storage (archive mode) | 1 TB SSD | 2 TB+ NVMe SSD |
 
-**Note:** Archive mode requires significantly more storage than full mode.
+Disk use grows with chain history and activity. Size the disk to at least twice the snapshot you restore from; `make setup` prints the snapshot size. Full-node data is typically 10–15x smaller than archive data for the same chain.
 
 ## Node Mode
 
-**The node runs in archive mode by default.** Archive mode retains full historical state, which requires more disk space but allows querying any historical block.
+Set `NODE_MODE` in `.env` **before** running `make setup`:
 
-To switch to full mode (non-archive), edit the docker-compose file and comment out the archive flag:
+| `NODE_MODE` | Nitro flags | Keeps | Snapshot |
+|-------------|-------------|-------|----------|
+| `archive` (default) | `--execution.caching.archive=true`, `state-scheme=hash` | State for every historical block | `<network-slug>/latest.tar` |
+| `full` | `--execution.caching.archive=false`, `state-scheme=path` | Recent state only | `<network-slug>/full/latest.tar` |
 
-```yaml
-# - --execution.caching.archive    # Comment this line for full mode
-```
+**Choose `full`** if you need to follow the chain tip and serve current-state RPC (balances, `eth_call` on `latest`, sending transactions, indexing events and receipts). Blocks, transactions, receipts and logs are kept for the whole chain in both modes.
 
-| Mode | Description | Disk Usage |
-|------|-------------|------------|
-| `archive` | Retains all historical state | Higher |
-| `full` | Prunes old state, keeps recent | Lower |
+**Choose `archive`** if you need state at old blocks: `eth_call`, `eth_getBalance`, `eth_getStorageAt` or tracing against a historical block number. A full node only keeps state for roughly the last 128 blocks; requests against older blocks fail with `historical state <state-root> is not available`.
+
+`make setup` writes `NITRO_ARCHIVE` and `NITRO_STATE_SCHEME` to `.env` from `NODE_MODE`; don't edit them directly.
+
+### Switching modes
+
+Full mode uses the path state scheme and archive mode uses the hash scheme. Nitro refuses to open a database written in the other scheme (`incompatible state scheme`), so an archive snapshot cannot seed a full node and vice versa. To switch, run `make clean`, change `NODE_MODE`, and run `make setup` again. This also applies to nodes that previously ran full mode by commenting out the archive flag: those databases use the hash scheme.
+
+### Full-node snapshots
+
+With `NODE_MODE=full` and `SNAPSHOT_ENABLED=true`, `make setup` restores `gs://conduit-networks-snapshots/<network-slug>/full/latest.tar`. Full-node snapshots are not yet published for every network. If none exists for your network, setup stops with an error. You can then either set `SNAPSHOT_ENABLED=false` and sync the full node from genesis (slower, and it needs the parent chain RPC and DA to serve the full history), or run in archive mode.
 
 ## Required Environment Variables
 
@@ -62,6 +71,7 @@ Before starting, configure these in your `.env` file:
 | Variable | Description |
 |----------|-------------|
 | `CHAIN_NAME` | Unique identifier for data directory (use network slug) |
+| `NODE_MODE` | `archive` (default) or `full`; set before `make setup`. See [Node Mode](#node-mode) |
 | `FORWARDING_TARGET` | Sequencer RPC URL (e.g., `https://rpc-<network-slug>.t.conduit.xyz`) |
 | `SEQUENCER_FEED_RELAY` | Websocket relay URL (e.g., `wss://relay-<network-slug>.t.conduit.xyz/`) |
 | `PARENT_CHAIN_RPC` | Parent chain RPC URL |
@@ -99,7 +109,7 @@ make setup NETWORK=<network-slug>
 make up
 ```
 
-To restore the latest snapshot during setup, set `SNAPSHOT_ENABLED=true` in `.env` before running `make setup`.
+To restore the latest snapshot during setup, set `SNAPSHOT_ENABLED=true` in `.env` before running `make setup`. For a full node, also set `NODE_MODE=full`.
 
 ### 3. Monitor and Manage
 
@@ -129,7 +139,7 @@ make clean     # Stop and remove all data
 | `docker-compose.yml` | Nitro configuration for AnyTrust DAS and parent-chain blobs |
 | `.env.example` | Environment variable template |
 | `download-config.sh` | Downloads chainInfo.json and other required info from Conduit API |
-| `download-snapshot.sh` | Restores the Conduit `latest.tar` snapshot into `./data/${CHAIN_NAME}` when enabled during setup |
+| `download-snapshot.sh` | Restores the Conduit archive or full-node snapshot (per `NODE_MODE`) into `./data/${CHAIN_NAME}` when enabled during setup |
 | `sync-status.sh` | Monitors node sync progress |
 
 ## Data Storage
