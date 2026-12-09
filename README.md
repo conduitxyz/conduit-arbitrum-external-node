@@ -52,7 +52,7 @@ Set `NODE_MODE` in `.env` **before** running `make setup`:
 
 **Choose `full`** if you need to follow the chain tip and serve current-state RPC (balances, `eth_call` on `latest`, sending transactions, indexing events and receipts). Blocks, transactions, receipts and logs are kept for the whole chain in both modes.
 
-**Choose `archive`** if you need state at old blocks: `eth_call`, `eth_getBalance`, `eth_getStorageAt` or tracing against a historical block number. A full node returns a "missing trie node" error for state outside its recent window.
+**Choose `archive`** if you need state at old blocks: `eth_call`, `eth_getBalance`, `eth_getStorageAt` or tracing against a historical block number. A full node only keeps state for roughly the last 128 blocks; requests against older blocks fail with `historical state <state-root> is not available`.
 
 `make setup` writes `NITRO_ARCHIVE` and `NITRO_STATE_SCHEME` to `.env` from `NODE_MODE`; don't edit them directly.
 
